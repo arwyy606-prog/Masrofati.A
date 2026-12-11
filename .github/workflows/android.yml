@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'MasrofatiAndroid.zip'
+      - '*.zip'
       - '.github/workflows/android.yml'
 
 jobs:
@@ -22,32 +22,33 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install unzip
-        run: sudo apt-get update && sudo apt-get install -y unzip
-
       - name: Extract project ZIP
         run: |
-          ZIP_FILE="MasrofatiAndroid.zip"
-          if [ ! -f "$ZIP_FILE" ]; then
-            echo "Project ZIP not found: $ZIP_FILE"
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: No ZIP file found in repository root."
             exit 1
           fi
+
+          echo "Using ZIP file: $ZIP_FILE"
           mkdir -p source
           unzip -q "$ZIP_FILE" -d source
 
       - name: Locate Gradle project
         run: |
-          echo "Searching for Android project..."
           find source -name settings.gradle -o -name settings.gradle.kts
           find source -name gradlew
 
       - name: Build APK
         run: |
           GRADLEW=$(find source -name gradlew -type f | head -n 1)
+
           if [ -z "$GRADLEW" ]; then
             echo "ERROR: gradlew not found in ZIP."
             exit 1
           fi
+
           chmod +x "$GRADLEW"
           cd "$(dirname "$GRADLEW")"
           ./gradlew assembleDebug --no-daemon
