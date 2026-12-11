@@ -32,19 +32,15 @@ jobs:
           unzip -q "$ZIP_FILE" -d source
 
       - name: Build APK
-        run: |
-          GRADLEW=$(find source -name gradlew -type f | head -n 1)
-          if [ -z "$GRADLEW" ]; then
-            echo "Gradle wrapper not found"
-            exit 1
-          fi
-          cd "$(dirname "$GRADLEW")"
-          chmod +x gradlew
-          ./gradlew assembleDebug
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: '8.9'
+          build-root-directory: source/MasrofatiAndroid
+          arguments: assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Masrofati-APK
-          path: source/**/build/outputs/apk/debug/*.apk
+          path: source/MasrofatiAndroid/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
