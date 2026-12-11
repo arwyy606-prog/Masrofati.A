@@ -3,13 +3,17 @@ name: Build Masrofati APK
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'MasrofatiAndroid.zip'
+      - '.github/workflows/android.yml'
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Get project files
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Java
@@ -18,29 +22,39 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+      - name: Install unzip
+        run: sudo apt-get update && sudo apt-get install -y unzip
 
-      - name: Extract Android project
+      - name: Extract project ZIP
         run: |
-          ZIP_FILE=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "Project ZIP not found"
+          ZIP_FILE="MasrofatiAndroid.zip"
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "Project ZIP not found: $ZIP_FILE"
             exit 1
           fi
           mkdir -p source
           unzip -q "$ZIP_FILE" -d source
 
+      - name: Locate Gradle project
+        run: |
+          echo "Searching for Android project..."
+          find source -name settings.gradle -o -name settings.gradle.kts
+          find source -name gradlew
+
       - name: Build APK
-        uses: gradle/gradle-build-action@v3
-        with:
-          gradle-version: '8.9'
-          build-root-directory: source/MasrofatiAndroid
-          arguments: assembleDebug
+        run: |
+          GRADLEW=$(find source -name gradlew -type f | head -n 1)
+          if [ -z "$GRADLEW" ]; then
+            echo "ERROR: gradlew not found in ZIP."
+            exit 1
+          fi
+          chmod +x "$GRADLEW"
+          cd "$(dirname "$GRADLEW")"
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Masrofati-APK
-          path: source/MasrofatiAndroid/app/build/outputs/apk/debug/*.apk
+          path: source/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
